@@ -1,0 +1,97 @@
+HOTEL KANDIL APK — GITHUB ACTIONS SETUP (ZERO SE)
+===================================================
+
+GOOD NEWS: APK build karne wala YAML workflow pehle se is project me hai:
+.github/workflows/build-apk.yml
+Aapko YAML code manually paste karne ki zarurat nahi. Is ZIP ke saare project files GitHub par upload karne hain.
+
+1) GitHub account banao / login karo
+-----------------------------------
+1. https://github.com/ kholo.
+2. Sign up se account banao ya Sign in karo.
+3. Login ke baad top-right + par click karo > New repository.
+4. Repository name: hotel-kandil-app (ya apna naam).
+5. Public select karoge to Releases ka APK download link bina login ke khul sakta hai.
+   Private rakhoge to aam public ko Releases download nahi milega.
+6. README, .gitignore, license ko abhi initialize/add mat karo; empty repository banao.
+7. Create repository par click karo.
+
+2) ZIP ko PC par extract karo
+-----------------------------
+1. hotel-kandil-app-github-ready.zip par right-click > Extract All.
+2. Extract hone ke baad extracted folder kholo.
+3. Andar ye cheezein seedhe dikhni chahiye:
+   - app (folder)
+   - .github (folder)
+   - build.gradle.kts
+   - settings.gradle.kts
+   - gradle.properties
+   - README.md
+4. GitHub par ZIP file upload mat karna. ZIP extract karke uske ANDAR ke saare files/folders upload karne hain.
+
+3) Project files GitHub par upload karo
+---------------------------------------
+1. Nayi repository ke page par Add file > Upload files kholo.
+2. Windows File Explorer me extracted folder kholo.
+3. Us folder ke andar ke saare items select karo (Ctrl+A) aur browser ke upload area me drag-and-drop karo.
+   Dhyan rahe .github folder bhi upload hona chahiye. Uske andar workflows/build-apk.yml hai.
+4. Upload complete hone ke baad neeche Commit changes par click karo.
+5. Main branch par commit hote hi GitHub Actions build automatically start hona chahiye.
+
+4) APK build dekhna aur download karna
+-------------------------------------
+1. Repository ke upar Actions tab kholo.
+2. Left side me Build Hotel Kandil APK workflow select karo.
+3. Latest run kholo. Green tick = build successful; red cross = build failed.
+4. Successful run ke page ke neeche Artifacts section me hotel-kandil-apk par click karo.
+   Ye ek ZIP download karega; us ZIP ko extract karke hotel-kandil.apk milega.
+5. Repository ke Releases page par bhi hotel-kandil.apk milega.
+6. APK phone me bhejo, download/open karo, aur Android ke prompt par is source se install allow karo.
+
+Agar Actions run start na ho:
+-----------------------------
+Actions tab > workflow kholo. Agar GitHub Actions enable karne ka prompt aaye to enable karo.
+Phir workflow page par Run workflow > Branch: main > Run workflow select karo.
+
+5) Signing key — app updates ke liye zaroori
+--------------------------------------------
+Workflow me signing key ke secrets optional hain, lekin long-term use ke liye strongly recommended hain.
+Agar aap secrets set nahi karte, pehla APK temporary GitHub runner ki debug key se sign hoga.
+Har GitHub run par nayi runner key ban sakti hai; isliye agla APK existing app ke upar update ki tarah install nahi hoga.
+
+Permanent signing setup (pehla final APK banane se pehle karna best hai):
+A) Windows PC par JDK 17 install hona chahiye, jisse keytool command available ho.
+B) Command Prompt / PowerShell me ek safe folder khol kar ye command chalao:
+
+   keytool -genkeypair -v -keystore hotel-kandil.jks -alias kandil -keyalg RSA -keysize 2048 -validity 10000
+
+C) Password yaad rakho. Keystore file aur password ka secure offline backup rakho. Ye key kho gayi to future APK updates mushkil ho jayenge.
+D) PowerShell me keystore ko Base64 text me copy karne ke liye, us folder me ye command chalao:
+
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("hotel-kandil.jks")) | Set-Clipboard
+
+E) GitHub repository > Settings > Secrets and variables > Actions > New repository secret.
+   Neeche diye gaye 4 secrets ek-ek karke banao:
+
+   Secret name       Value
+   KEYSTORE_BASE64   Clipboard me copied poora Base64 text
+   KEYSTORE_PASSWORD keytool ke waqt diya password
+   KEY_ALIAS        kandil
+   KEY_PASSWORD     keytool ke waqt diya key password (same rakha ho to wahi password)
+
+F) Secrets save karne ke baad Actions > Build Hotel Kandil APK > Run workflow se build chalao.
+
+IMPORTANT:
+- hotel-kandil.jks ko GitHub par upload/commit mat karna. Project ka .gitignore *.jks aur *.keystore ko ignore karta hai.
+- Signing key ko kisi ke saath share mat karna; uski backup copy apne paas rakho.
+- Agar aap pehle temporary debug-signed APK install kar lete ho aur baad me permanent key lagate ho, to permanent-key wala APK install karne se pehle purana app uninstall karna pad sakta hai. Uninstall se app ka local data clear ho sakta hai.
+
+6) Is ZIP me kya pehle se set hai
+---------------------------------
+- Android Kotlin project aur app source code
+- GitHub Actions workflow: .github/workflows/build-apk.yml
+- Java 17 + Gradle 8.9 build configuration
+- Website URL: https://hotelkandil1.netlify.app/
+- APK artifact upload + GitHub Release publish step
+
+Website URL alag karna ho to gradle.properties me siteUrl= wali line ko apne HTTPS website URL se badalna.
