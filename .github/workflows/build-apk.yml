@@ -1,8 +1,11 @@
-name: Build Hotel Kandil APK
+# Hotel Kandil APK: repo me sirf ZIP upload karo, ye workflow khud extract karke APK banata hai.
+name: Build Hotel Kandil APK (ZIP se)
 
 on:
   push:
-    branches: [main, master]
+    paths:
+      - "*.zip"
+      - ".github/workflows/build-apk.yml"
   workflow_dispatch:
 
 permissions:
@@ -14,6 +17,40 @@ jobs:
     steps:
       - name: Code download
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: ZIP dhundo aur extract karo
+        run: |
+          set -euo pipefail
+          ZIP=""; BEST=-1
+          # Repo ke root me jo ZIP ke andar Android project (settings.gradle.kts) hai, usme se sabse naya chuno
+          while IFS= read -r -d '' f; do
+            if unzip -Z1 "$f" 2>/dev/null | grep -qE '(^|/)settings\.gradle\.kts$'; then
+              t=$(git log -1 --format=%ct -- "$f" 2>/dev/null || true)
+              t=${t:-0}
+              if [ "$t" -gt "$BEST" ]; then BEST=$t; ZIP="$f"; fi
+            fi
+          done < <(find . -maxdepth 1 -type f -iname '*.zip' -print0)
+
+          rm -rf "$RUNNER_TEMP/src"; mkdir -p "$RUNNER_TEMP/src"
+          if [ -n "$ZIP" ]; then
+            echo "ZIP mila: $ZIP"
+            unzip -q "$ZIP" -d "$RUNNER_TEMP/src"
+          elif [ -f settings.gradle.kts ]; then
+            echo "ZIP nahi mila, repo ke root wala project use ho raha hai."
+            cp -r . "$RUNNER_TEMP/src/"
+          else
+            echo "::error::Repo me project ZIP nahi mila. hotel-kandil-app-github-ready.zip ko repo ke root me upload karo (extract mat karo)."
+            exit 1
+          fi
+
+          # Project ka asli folder (jahan settings.gradle.kts hai), chahe zip me extra folder ho
+          S=$(find "$RUNNER_TEMP/src" -name settings.gradle.kts -not -path '*/__MACOSX/*' | awk '{ print length($0) " " $0 }' | sort -n | head -1 | cut -d' ' -f2-)
+          if [ -z "$S" ]; then echo "::error::ZIP ke andar settings.gradle.kts nahi mila."; exit 1; fi
+          SRC=$(dirname "$S")
+          echo "Project folder: $SRC"
+          echo "SRC=$SRC" >> "$GITHUB_ENV"
 
       - name: Java 17 setup
         uses: actions/setup-java@v4
@@ -35,7 +72,7 @@ jobs:
             echo "KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
             echo "Release key mil gayi."
           else
-            echo "::warning::KEYSTORE_BASE64 secret nahi mila. APK temporary debug key se sign hoga; update ke time purane app ke upar install nahi hoga. README me keystore wala step karo."
+            echo "::warning::KEYSTORE_BASE64 secret nahi mila. APK temporary debug key se sign hoga; update ke time purane app ke upar install nahi hoga."
           fi
 
       - name: APK build
@@ -44,10 +81,10 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           VERSION_CODE: ${{ github.run_number }}
-        run: gradle :app:assembleRelease --no-daemon --stacktrace
-
-      - name: APK ka naam fix karo
-        run: cp app/build/outputs/apk/release/app-release.apk hotel-kandil.apk
+        run: |
+          cd "$SRC"
+          gradle :app:assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/hotel-kandil.apk"
 
       - name: Artifact upload (Actions page se download)
         uses: actions/upload-artifact@v4
